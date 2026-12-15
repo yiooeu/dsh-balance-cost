@@ -23,7 +23,21 @@
 
 插件是纯文本 bundle：没有构建步骤、没有 npm 依赖、没有安装脚本。支持 DSH **0.2.0 – 0.3.x**（含预发布版，已写入 `engines.dsh`），在 `0.2.2-rc.3` 与 `0.3.0-rc.2` 上实测通过。
 
-### 从 GitHub 源码安装（CLI）
+### 从 npm 安装（推荐）
+
+插件已发布到 npm：[`dsh-balance-cost`](https://www.npmjs.com/package/dsh-balance-cost)（当前版本 1.2.0）。
+
+```sh
+# Web profile
+dsh plugin --profile web add dsh-balance-cost
+
+# 桌面版（Desktop）使用的 profile 名为 desktop
+dsh plugin --profile desktop add dsh-balance-cost
+```
+
+DSH 内的插件中心会在扫描到 npm 包后显示本插件；如果还没看到，直接用上面的命令安装即可。
+
+### 从 GitHub 源码安装（备用）
 
 ```sh
 # Web profile
@@ -32,8 +46,6 @@ dsh plugin --profile web add github:yiooeu/dsh-balance-cost
 # 桌面版（Desktop）使用的 profile 名为 desktop
 dsh plugin --profile desktop add github:yiooeu/dsh-balance-cost
 ```
-
-> 本插件目前**尚未发布到 npm**，所以暂时不能通过 DSH 内「插件中心」一键安装，也不会上架到插件中心；按上面的 GitHub 源码命令安装即可（插件市场页面仍会正常收录展示）。
 
 > 小提示：如果终端提示找不到 `pnpm`，说明本机 PATH 里没有 pnpm（DSH 桌面端内置了托管运行时，但不会自动改你的终端 PATH）。这种情况下直接用下面的「本地目录安装」最省事；也可以在 Plugins 页的 Add plugin 里选择 clone 下来的目录，不需要在终端敲命令。
 
@@ -142,11 +154,11 @@ LICENSE              MIT
 
 **DSH Balance & Cost** adds a `Balance ¥… · Turn ≈¥…` reading to the DeepSeek Harness composer statistics strip. Click it for recharge/granted balance, last-updated time, this turn's and the conversation's estimated token cost, model and peak/off-peak tier; an ⓘ trigger opens the estimate basis as a secondary tooltip. It follows DSH's own performance & usage compact/detailed preference, uses only the existing owner-only account Remote and local list-price math (no telemetry, no extra network requests), and degrades gracefully when optional DSH APIs are missing.
 
-Install (source, npm not published yet):
+Install from npm (or from source with `github:yiooeu/dsh-balance-cost`):
 
 ```sh
-dsh plugin --profile web add github:yiooeu/dsh-balance-cost
-dsh plugin --profile desktop add github:yiooeu/dsh-balance-cost
+dsh plugin --profile web add dsh-balance-cost
+dsh plugin --profile desktop add dsh-balance-cost
 ```
 
 Tested on DSH `0.2.2-rc.3` and `0.3.0-rc.2`; `engines.dsh` covers 0.2.0–0.3.x. MIT licensed.
