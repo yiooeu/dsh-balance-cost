@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Composer balance and cost",
+    "description": "Shows the DeepSeek account's remaining credit and the estimated spend beside the composer usage statistics, in the same pill skin as the shipped statistics: hover for the standard background, click for a detail dialog with the recharge/granted split, the read time, and this turn's and the conversation's estimated cost."
+  }
+}
