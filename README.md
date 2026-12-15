@@ -35,6 +35,8 @@ dsh plugin --profile desktop add github:yiooeu/dsh-balance-cost
 
 > 本插件目前**尚未发布到 npm**，所以暂时不能通过 DSH 内「插件中心」一键安装，也不会上架到插件中心；按上面的 GitHub 源码命令安装即可（插件市场页面仍会正常收录展示）。
 
+> 小提示：如果终端提示找不到 `pnpm`，说明本机 PATH 里没有 pnpm（DSH 桌面端内置了托管运行时，但不会自动改你的终端 PATH）。这种情况下直接用下面的「本地目录安装」最省事；也可以在 Plugins 页的 Add plugin 里选择 clone 下来的目录，不需要在终端敲命令。
+
 ### 本地目录安装（不需要命令行）
 
 1. 下载或 clone 本仓库；
