@@ -4,11 +4,7 @@
 
 **一句话价值**：安装后，不用离开对话就能看到 DeepSeek 账户还有多少钱、这一轮花了多少，并且完全沿用 DSH 原生统计小标签的外观与交互。
 
-![输入框下方统计条中的余额与本轮花费](docs/screenshots/composer.png)
-
-![点击余额读数展开的「余额与花费」浮窗](docs/screenshots/dialog.png)
-
-![浮窗标题旁的 ⓘ 二级说明：悬停或点击查看估算依据](docs/screenshots/info-tooltip.png)
+![DSH Balance & Cost：在输入框下方查看余额与本轮花费](docs/images/hero.webp)
 
 ## 收录声明
 
@@ -60,6 +56,8 @@ dsh plugin --profile desktop add github:yiooeu/dsh-balance-cost
 安装后请登录 DeepSeek 账户：余额来自 DSH 已有的账户接口（与「设置 → 账户」同源），未登录时会显示「未登录 DeepSeek 账户」；花费估算不依赖登录。
 
 ## 它会带来什么
+
+![界面一览：输入框下方统计条、余额与花费浮窗、ⓘ 估算说明](docs/images/interface-tour.webp)
 
 - **统计条里的一个读数**：`余额 ¥6.21 · 本轮 ≈¥1.42`，位置在原生 `tok/s`、`tok · 缓存命中` 两个读数之后、「上下文占用」圆环之前。
 - **悬停**：出现与原生统计小标签一致的圆角底色。
@@ -128,7 +126,8 @@ client.js            输入框下方读数 + 浮窗 + ⓘ 说明（浏览器模�
 locale/en.json       插件页显示标题/描述（英文）
 locale/zh.json       插件页显示标题/描述（中文）
 icon.svg             插件图标
-docs/screenshots/    README 截图
+docs/images/         README 展示图（头图 + 界面一览）
+docs/screenshots/    原始界面截图（展示图素材）
 LICENSE              MIT
 ```
 
