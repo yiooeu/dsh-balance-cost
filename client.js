@@ -22,11 +22,12 @@
 // the rates are DeepSeek's published list prices. Search/fetch calls and file
 // parsing are billed per call by the platform and are not part of this figure.
 //
-// Compatibility: this module is written against the DSH 0.2.x client contracts
-// and degrades instead of failing when one is missing. The account Remote, the
-// remote-access service, the standard slot hooks, the locale dictionary form and
-// the react-dom portal are all optional at runtime; a release that omits them
-// still gets the pill with the readings it can support (see README).
+// Compatibility: this module targets the DSH 0.4 client contracts while keeping
+// the legacy Chat snapshot reader as a fallback for older releases. The account
+// Remote, the remote-access service, the standard slot hooks, the locale
+// dictionary form and the react-dom portal are all optional at runtime; a
+// release that omits them still gets the pill with the readings it can support
+// (see README).
 window.__ModuleLoader__.load({
   id: 'dsh-balance-cost',
   factory(require) {
@@ -363,6 +364,115 @@ button.balanceCost_pill[aria-expanded='true']{background:var(--dsw-alias-interac
     }
 
     /**
+     * Normalize the exact per-Turn token accounting carried by `turn-tail`.
+     * @param {unknown} usage - `turn-tail` tokenUsage value.
+     * @returns {{ input: number, cacheRead: number, cacheWrite: number, output: number } | null} buckets.
+     */
+    function turnUsageBuckets(usage) {
+      if (typeof usage !== 'object' || usage === null) return null;
+      const input = count(usage.uncachedInputTokens);
+      const output = count(usage.outputTokens);
+      if (input === null || output === null) return null;
+      return {
+        input,
+        output,
+        cacheRead: count(usage.cacheReadTokens) ?? 0,
+        cacheWrite: count(usage.cacheWriteTokens) ?? 0,
+      };
+    }
+
+    /**
+     * Read the latest loaded Turn from the keyed Chat snapshot. Returns
+     * undefined when the release predates the timeline API, so the legacy
+     * reader remains the fallback for older DSH versions.
+     * @param {unknown} snapshot - ChatSnapshot.
+     * @returns {{ turn: number | null, running: boolean, buckets: object | null } | undefined} latest-turn view.
+     */
+    function chatTurn(snapshot) {
+      if (snapshot === null || typeof snapshot !== 'object') return undefined;
+      const timeline = snapshot.timeline;
+      if (timeline === null || typeof timeline !== 'object') return undefined;
+      const turns = timeline.turns;
+      if (turns === null || typeof turns !== 'object' || typeof turns.get !== 'function') {
+        return { turn: null, running: false, buckets: null };
+      }
+      const order = Array.isArray(timeline.turnOrder) ? timeline.turnOrder : [];
+      for (let index = order.length - 1; index >= 0; index -= 1) {
+        const id = order[index];
+        const location = turns.get(id);
+        if (location === null || typeof location !== 'object') continue;
+        const turn = typeof location.turn === 'number'
+          ? location.turn
+          : (typeof id === 'number' ? id : null);
+        if (turn === null) continue;
+        let buckets = null;
+        let lastTime = 0;
+        let tail;
+        try {
+          tail = typeof location.data?.get === 'function' ? location.data.get('turn-tail') : undefined;
+        } catch {
+          tail = undefined;
+        }
+        const exact = tail !== null && typeof tail === 'object' ? turnUsageBuckets(tail.tokenUsage) : null;
+        if (exact !== null) {
+          buckets = exact;
+          if (typeof location.end?.time === 'number') lastTime = location.end.time;
+          else if (typeof tail.time === 'number') lastTime = tail.time;
+        } else if (Array.isArray(location.steps)) {
+          let total = null;
+          let latestTime = 0;
+          for (const step of location.steps) {
+            let data;
+            try {
+              data = step !== null && typeof step === 'object' && typeof step.data?.get === 'function'
+                ? step.data.get('assistant-step')
+                : undefined;
+            } catch {
+              data = undefined;
+            }
+            const part = data !== null && typeof data === 'object' ? usageBuckets(data.usage) : null;
+            if (part === null) continue;
+            total ??= { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
+            total.input += part.input;
+            total.cacheRead += part.cacheRead;
+            total.cacheWrite += part.cacheWrite;
+            total.output += part.output;
+            if (typeof data.time === 'number' && data.time > latestTime) latestTime = data.time;
+          }
+          if (total !== null) {
+            buckets = total;
+            lastTime = typeof location.end?.time === 'number' ? location.end.time : latestTime;
+          }
+        }
+        return {
+          turn,
+          running: location.status === 'open',
+          buckets: buckets === null ? null : { ...buckets, lastTime },
+        };
+      }
+      return { turn: null, running: false, buckets: null };
+    }
+
+    /**
+     * Keep selector re-renders to actual reading changes when the host
+     * supports the selector's equality argument.
+     * @param {object | null | undefined} left - previous view.
+     * @param {object | null | undefined} right - next view.
+     * @returns {boolean} whether both views carry the same reading.
+     */
+    function sameChatTurn(left, right) {
+      if (left === right) return true;
+      if (left === null || left === undefined || right === null || right === undefined) return false;
+      if (left.turn !== right.turn || left.running !== right.running) return false;
+      const a = left.buckets;
+      const b = right.buckets;
+      if (a === b) return true;
+      if (a === null || b === null) return false;
+      return a.input === b.input && a.cacheRead === b.cacheRead && a.cacheWrite === b.cacheWrite
+        && a.output === b.output && a.lastTime === b.lastTime;
+    }
+
+    /**
      * Turn the session's durable token-usage projection into billing buckets.
      * @param {unknown} usage - `tokenUsage` projection value.
      * @returns {{ input: number, cacheRead: number, cacheWrite: number, output: number } | null} buckets.
@@ -473,9 +583,9 @@ button.balanceCost_pill[aria-expanded='true']{background:var(--dsw-alias-interac
     }
 
     /**
-     * Read an optional Cordis service by registry or property. Dotted names are
-     * Remote namespaces (`remote.<namespace>`), which are registry services and
-     * cannot be read as a property without injecting their parent service.
+     * Read an optional Cordis service by registry or property. Associated
+     * service keys use `:` on DSH 0.4 (`remote:<namespace>`) and used `.` on
+     * older releases; both spellings are registry services.
      * @param {object} context - Cordis context.
      * @param {string} name - service key.
      * @returns {any} the service, or undefined.
@@ -489,7 +599,7 @@ button.balanceCost_pill[aria-expanded='true']{background:var(--dsw-alias-interac
           return undefined;
         }
       };
-      if (name.includes('.')) return fromRegistry();
+      if (name.includes('.') || name.includes(':')) return fromRegistry();
       try {
         const direct = context[name];
         if (direct !== undefined && direct !== null) return direct;
@@ -638,6 +748,7 @@ button.balanceCost_pill[aria-expanded='true']{background:var(--dsw-alias-interac
       const selection = useProjection('modelSelection');
       const nodes = useChat(snapshot => (snapshot && snapshot.legacy ? snapshot.legacy.nodes : undefined));
       const timings = useChat(snapshot => (snapshot && snapshot.legacy ? snapshot.legacy.turnTimings : undefined));
+      const modernTurn = useChat(chatTurn, sameChatTurn);
       const refresh = typeof props.refreshAccountBalance === 'function' ? props.refreshAccountBalance : noRefresh;
       // The injected dictionary binding is the primary seat; the slot's locale
       // option is a secondary source; an embedded dictionary is the last resort.
@@ -743,9 +854,17 @@ button.balanceCost_pill[aria-expanded='true']{background:var(--dsw-alias-interac
         };
       }, [tipVisible, tipPinned]);
 
-      const latest = resolveTurn(timings, stats, nodes);
-      const turn = latest.turn;
-      const buckets = turnBuckets(nodes, turn);
+      const legacy = resolveTurn(timings, stats, nodes);
+      const modern = modernTurn !== null && modernTurn !== undefined ? modernTurn : null;
+      const turn = modernTurn !== undefined
+        ? (modern !== null ? modern.turn : null)
+        : legacy.turn;
+      const running = modernTurn !== undefined
+        ? (modern !== null && modern.running === true)
+        : legacy.running;
+      const buckets = modernTurn !== undefined
+        ? (modern !== null ? modern.buckets : null)
+        : turnBuckets(nodes, turn);
       const route = selectedRoute(selection);
       const wallet = walletSummary(account);
       const currency = wallet !== null ? wallet.currency : 'CNY';
@@ -757,11 +876,11 @@ button.balanceCost_pill[aria-expanded='true']{background:var(--dsw-alias-interac
 
       // A settled turn changes the balance; a running one has nothing new to read.
       React.useEffect(() => {
-        if (turn === null || latest.running || typeof refresh !== 'function') return undefined;
+        if (turn === null || running || typeof refresh !== 'function') return undefined;
         void refresh();
         const timer = window.setTimeout(() => { void refresh(); }, 2500);
         return () => { window.clearTimeout(timer); };
-      }, [turn, latest.running, refresh]);
+      }, [turn, running, refresh]);
 
       const balanceText = wallet !== null ? formatBalance(wallet.total, wallet.currency) : translate('unknown');
       const turnText = turnCost === null ? translate('unknown') : estimateText(turnCost, currency);
@@ -789,7 +908,7 @@ button.balanceCost_pill[aria-expanded='true']{background:var(--dsw-alias-interac
         );
       }
 
-      const rows = dialogRows(translate, account, wallet, turnCost, sessionCost, currency, route, turnPeak, latest.running);
+      const rows = dialogRows(translate, account, wallet, turnCost, sessionCost, currency, route, turnPeak, running);
       const dialogTitle = translate('dialog.title');
       // Used by the no-portal fallback: the same readings as a plain hover text.
       const readingText = rows.map(([label, value]) => `${label}: ${value}`).join('\n');
@@ -1026,13 +1145,12 @@ button.balanceCost_pill[aria-expanded='true']{background:var(--dsw-alias-interac
           };
         };
 
-        // The account Remote is a `remote.<namespace>` registry service, not a
-        // property of the `remote` service value: `ctx.remote.account` only
-        // resolves when the parent 'remote' service is injected too. Read the
-        // dotted registry service instead, wait for it through a dotted inject,
+        // The account Remote is an associated service (`remote:account` on
+        // DSH 0.4, `remote.account` on older releases), not a property of a
+        // plain service object. Look the registry key up with both spellings,
         // and retry briefly so a namespace that mounts late still binds.
         let bindTimer = null;
-        const readAccountRemote = () => serviceOf(ctx, 'remote.account');
+        const readAccountRemote = () => serviceOf(ctx, 'remote:account') ?? serviceOf(ctx, 'remote.account');
         const wireAccountRemote = (accountRemote) => {
           try {
             if (remoteBound) return true;
@@ -1134,9 +1252,20 @@ button.balanceCost_pill[aria-expanded='true']{background:var(--dsw-alias-interac
           'balance-cost: composer pill',
         ));
 
-        // The canonical wait for a Remote namespace: depend on the dotted
+        // The canonical wait for a Remote namespace: depend on the associated
         // service so the child fiber activates exactly when it is mounted.
-        safely('account remote injection', () => ctx.inject(['remote.account'], (childCtx) => {
+        safely('account remote injection', () => ctx.inject(['remote', 'remote:account'], (childCtx) => {
+          let injected;
+          try {
+            const remote = childCtx !== null && typeof childCtx === 'object' ? childCtx.remote : undefined;
+            injected = remote !== null && typeof remote === 'object' ? remote.account : undefined;
+          } catch {
+            injected = undefined;
+          }
+          wireAccountRemote(injected ?? readAccountRemote());
+        }));
+        // Older Cordis releases use the dotted associated-service key.
+        safely('legacy account remote injection', () => ctx.inject(['remote.account'], (childCtx) => {
           let injected;
           try {
             injected = childCtx !== null && typeof childCtx === 'object' ? childCtx['remote.account'] : undefined;

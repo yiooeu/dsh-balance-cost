@@ -21,11 +21,11 @@
 
 ## 安装
 
-插件是纯文本 bundle：没有构建步骤、没有 npm 依赖、没有安装脚本。支持 DSH **0.2.0 – 0.3.x**（含预发布版，已写入 `engines.dsh`），在 `0.2.2-rc.3` 与 `0.3.0-rc.2` 上实测通过。
+插件是纯文本 bundle：没有构建步骤、没有 npm 依赖、没有安装脚本。支持 DSH **0.2.0 – 0.4.x**（含预发布版，已写入 `engines.dsh`），本版在 **0.4.0-rc.1** 上实测通过；旧版 Chat 数据读取保留作为兼容兜底。
 
 ### 从 npm 安装（推荐）
 
-插件已发布到 npm：[`dsh-balance-cost`](https://www.npmjs.com/package/dsh-balance-cost)（当前版本 1.2.0）。
+插件已发布到 npm：[`dsh-balance-cost`](https://www.npmjs.com/package/dsh-balance-cost)（当前版本 1.3.0）。
 
 ```sh
 # Web profile
@@ -99,10 +99,10 @@ dsh plugin --profile desktop add github:yiooeu/dsh-balance-cost
 
 - **仅 Token 费用**：不含联网搜索、文件解析等按次计费项目。
 - **不是实际账单**：使用官方标价，未计折扣、赠送、平台取整等差异，仅供参考。
-- **会话累计按当前模型与当前时段估算**：会话中途切换过模型、跨过高峰/空闲边界时可能有偏差；本轮花费按该轮结束时间取价。
+- **会话累计按当前模型与当前时段估算**：会话中途切换过模型、跨过高峰/空闲边界时可能有偏差；已结束的轮次按该轮结束时间取价，进行中的轮次按当前已收到的用量估算。
 - **未区分中国法定节假日**：节假日若落在高峰时段内会按高峰价估算（只会偏贵，不会偏便宜）。
 - 只估算 DeepSeek 路由；其他 provider 或没有对应币种价目的路由显示 `—`。
-- 「本轮」读数来自浏览器当前已加载的 Chat 节点；翻页加载很旧的历史时可能显示 `—`，会话累计不受影响。
+- 「本轮」读数来自当前已加载的 Chat 轮次（DSH 0.4 的新版 `timeline.turns`，旧版回退到 `legacy` 数据）；翻页加载很旧的历史时可能显示 `—`，会话累计不受影响。
 - 余额每 2 分钟刷新一次、每轮结束后再刷一次；刷新失败保留上次读数并标注「刷新失败，显示上次结果」。
 
 ## 兼容性说明
@@ -110,12 +110,12 @@ dsh plugin --profile desktop add github:yiooeu/dsh-balance-cost
 `engines.dsh` 声明为：
 
 ```text
->=0.2.0-0 <0.2.1-0 || >=0.2.1-0 <0.2.2-0 || >=0.2.2-0 <0.3.0-0 || >=0.3.0-0 <0.3.1-0 || >=0.3.1-0 <0.3.2-0 || >=0.3.2-0 <0.4.0
+>=0.2.0-0 <0.5.0-0
 ```
 
-- 覆盖 0.2.0 / 0.2.1 / 0.2.2 / 0.3.0 / 0.3.1 / 0.3.2 的预发布与正式版，以及未来的 0.3.x 正式版；0.1.x / 0.4.x 会在安装时被拒绝并提示 `engines.dsh`（可在插件管理里对具体版本加版本豁免强制尝试）。
-- 运行时实测通过：`0.2.2-rc.3`、`0.3.0-rc.2`（余额、本轮/累计花费、浮窗与 ⓘ 说明均已在真实页面确认）。
-- 客户端对可选能力逐项降级，不会因为某个 DSH 版本缺接口就让整条统计栏空白：缺少 `remote.account` 时只显示花费并标注不支持读取余额；缺少 slot hooks 时只显示余额；没有 `react-dom` portal 时退化为悬停文本；缺少 `configForms` 时保持默认的「详细」模式；主题 token 改名时用中性兜底样式。
+- 覆盖 0.2.0 起的 0.2.x / 0.3.x / 0.4.x 预发布与正式版（不包含 0.5.0 的预发布）；0.1.x / 0.5.x 会在安装时被拒绝并提示 `engines.dsh`（可在插件管理里对具体版本加版本豁免强制尝试）。
+- 运行时实测通过：**0.4.0-rc.1**（本版 1.3.0，已在真实页面确认余额与本轮读数恢复）。离线测试还覆盖了新版已完成/进行中轮次、旧版 `legacy` 数据回退以及简洁/详细模式；更早的 `0.2.2-rc.3`、`0.3.0-rc.2` 由之前的版本实测过。
+- 客户端对可选能力逐项降级，不会因为某个 DSH 版本缺接口就让整条统计栏空白：缺少新版 `remote:account` / 旧版 `remote.account` 时只显示花费并标注不支持读取余额；缺少 slot hooks / `useChat` 时只显示余额；没有 `react-dom` portal 时退化为悬停文本；缺少 `configForms` 时保持默认的「详细」模式；主题 token 改名时用中性兜底样式。
 - 需要现代 Chromium 内核（DSH 桌面版自带 / 新版 Chrome/Edge）以支持 CSS anchor 定位；旧内核下浮窗会退化为接近默认位置显示。
 
 ## 仓库结构与实现
@@ -136,8 +136,8 @@ LICENSE              MIT
 
 - 仅使用浏览器模块表自带的 `react` / `react-dom`，不 import 任何 Harness Client 包（符合插件规范）；组件用 `h()` 手写，无 JSX、无构建。
 - 通过 `conversation.composer.dock` 插槽注册一个条目（`id: balance-cost`，`order: 2`），与原生 `activity` / `usage` 两个读数并排。
-- 余额通过 `remote.account` 命名空间服务读取；访问门禁沿用 `remoteAccess.whenAccess('account/watch')`。
-- 花费读取 `tokenUsage`、`sessionStats`、`modelSelection` 投影与 Chat 节点里的 provider usage；简洁/详细偏好读取 `configForms` 的 `ui-chat` 设置表单。
+- 余额通过 DSH 0.4 的 `remote:account` 关联服务读取（旧版回退 `remote.account`）；访问门禁沿用 `remoteAccess.whenAccess('account/watch')`。
+- 花费读取 `tokenUsage`、`modelSelection` 投影与 Chat 快照：新版从 `snapshot.timeline.turns` 取最新轮次，已结束轮次优先用 `turn-tail.tokenUsage` 的精确计费，进行中轮次汇总 `assistant-step` 的已结算用量；旧版回退 `legacy` 的节点与轮次时间（并使用 `sessionStats` 补足轮次判断）。简洁/详细偏好读取 `configForms` 的 `ui-chat` 设置表单。
 - 样式只用带 `--dsw-alias-*` / `--dsw-*` 主题 token 的命名空间 CSS；浮窗与说明气泡通过 portal 挂到 `document.body`，并用 CSS anchor 定位到读数/信息按钮。
 
 ## 更新与卸载
@@ -161,4 +161,4 @@ dsh plugin --profile web add dsh-balance-cost
 dsh plugin --profile desktop add dsh-balance-cost
 ```
 
-Tested on DSH `0.2.2-rc.3` and `0.3.0-rc.2`; `engines.dsh` covers 0.2.0–0.3.x. MIT licensed.
+Tested on DSH `0.4.0-rc.1` (this 1.3.0 release); `engines.dsh` covers 0.2.0–0.4.x, and the older Chat data shape is kept as a fallback. MIT licensed.
