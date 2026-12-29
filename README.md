@@ -6,6 +6,16 @@
 
 ![DSH Balance & Cost：在输入框下方查看余额与本轮花费](docs/images/hero.webp)
 
+## 界面预览
+
+下面三张图按插件实际界面样式重绘成高清原型（浅色主题），只保留插件自己的界面，没有聊天区或其他装饰元素。
+
+![统计条读数（悬停或展开时）：余额 ¥6.21 · 本轮 ≈¥1.42](docs/images/ui-pill.webp)
+
+![点击读数展开的「余额与花费」浮窗](docs/images/ui-dialog.webp)
+
+![浮窗标题旁 ⓘ 的估算说明气泡](docs/images/ui-tooltip.webp)
+
 ## 收录声明
 
 本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库，并在该站展示插件信息。
@@ -56,8 +66,6 @@ dsh plugin --profile desktop add github:yiooeu/dsh-balance-cost
 安装后请登录 DeepSeek 账户：余额来自 DSH 已有的账户接口（与「设置 → 账户」同源），未登录时会显示「未登录 DeepSeek 账户」；花费估算不依赖登录。
 
 ## 它会带来什么
-
-![界面一览：输入框下方统计条、余额与花费浮窗、ⓘ 估算说明](docs/images/interface-tour.webp)
 
 - **统计条里的一个读数**：`余额 ¥6.21 · 本轮 ≈¥1.42`，位置在原生 `tok/s`、`tok · 缓存命中` 两个读数之后、「上下文占用」圆环之前。
 - **悬停**：出现与原生统计小标签一致的圆角底色。
@@ -126,8 +134,8 @@ client.js            输入框下方读数 + 浮窗 + ⓘ 说明（浏览器模�
 locale/en.json       插件页显示标题/描述（英文）
 locale/zh.json       插件页显示标题/描述（中文）
 icon.svg             插件图标
-docs/images/         README 展示图（头图 + 界面一览）
-docs/screenshots/    原始界面截图（展示图素材）
+docs/images/         README 头图与高清界面原型
+docs/screenshots/    旧版原始界面截图（素材存档）
 LICENSE              MIT
 ```
 
